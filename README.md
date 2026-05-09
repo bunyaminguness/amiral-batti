@@ -66,6 +66,18 @@ python server/server.py --port 8080
 python server/server.py --host 0.0.0.0 --port 5000
 ```
 
+IPv6 dual-stack ile:
+```bash
+python server/server.py --host :: --port 5050
+```
+
+Linux üzerinde bu modda sunucu IPv6 üzerinden dinler ve IPv4 istemciler de aynı porta bağlanabilir. Kontrol etmek için:
+```bash
+ss -ltnp | grep 5050
+```
+
+Beklenen dinleme adresi örneği: `[::]:5050`
+
 ### 2. İstemciyi Başlat
 
 ```bash
@@ -96,11 +108,31 @@ python client/main.py
    - Sunucu IP: `127.0.0.1`
    - Port: `5000`
 
+IPv6 local test için sunucuyu şöyle başlatabilirsiniz:
+```bash
+python server/server.py --host :: --port 5050
+```
+
+İstemci arayüzünde:
+- Sunucu IP: `::1`
+- Port: `5050`
+
+IPv6 ağ adresiyle bağlanacak istemci örneği:
+```text
+Host: 2a00:xxxx:xxxx...
+Port: 5050
+```
+
 ### Farklı Bilgisayarlardan Test
 
 1. Sunucu bilgisayarında:
    ```bash
    python server/server.py --host 0.0.0.0 --port 5000
+   ```
+
+   IPv6 dual-stack için:
+   ```bash
+   python server/server.py --host :: --port 5050
    ```
 
 2. İstemci bilgisayarlarında:

@@ -201,17 +201,74 @@ class BattleshipServer:
         self.waiting_lock = threading.Lock()
         self.running = False
 
+    @staticmethod
+    def _is_ipv6_host(host: str) -> bool:
+        """Host metnine göre IPv6 dinleme gerekip gerekmediğini belirle."""
+        return ":" in host
+
+    def _create_server_socket(self) -> tuple[socket.socket, str]:
+        """Host tipine uygun TCP socket oluştur ve dual-stack ayarını yap."""
+        family = socket.AF_INET6 if self._is_ipv6_host(self.host) else socket.AF_INET
+        protocol_label = "IPv6 Dual Stack" if family == socket.AF_INET6 else "IPv4"
+
+        try:
+            address_info = socket.getaddrinfo(
+                self.host,
+                self.port,
+                family,
+                socket.SOCK_STREAM,
+                0,
+                socket.AI_PASSIVE,
+            )[0]
+        except socket.gaierror as exc:
+            raise OSError(f"Adres çözümlenemedi ({self.host}:{self.port}): {exc}") from exc
+
+        server_socket = socket.socket(address_info[0], address_info[1], address_info[2])
+        try:
+            server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+
+            if family == socket.AF_INET6:
+                try:
+                    server_socket.setsockopt(
+                        socket.IPPROTO_IPV6,
+                        socket.IPV6_V6ONLY,
+                        0,
+                    )
+                except (AttributeError, OSError) as exc:
+                    raise OSError(
+                        "IPv6 dual-stack etkinleştirilemedi "
+                        f"(IPV6_V6ONLY=0): {exc}"
+                    ) from exc
+
+            server_socket.bind(address_info[4])
+            server_socket.listen(5)
+        except OSError:
+            server_socket.close()
+            raise
+
+        return server_socket, protocol_label
+
+    def _format_bind_address(self) -> str:
+        """Loglarda IPv6 adresini köşeli parantezle göster."""
+        if self._is_ipv6_host(self.host):
+            return f"[{self.host}]:{self.port}"
+        return f"{self.host}:{self.port}"
+
     def start(self):
         """Sunucuyu başlat."""
-        self.server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.server_socket.bind((self.host, self.port))
-        self.server_socket.listen(5)
+        try:
+            self.server_socket, protocol_label = self._create_server_socket()
+        except OSError as exc:
+            logger.error("Sunucu başlatılamadı: %s", exc)
+            self.shutdown()
+            raise SystemExit(1) from exc
+
         self.running = True
 
         logger.info("=" * 60)
         logger.info("  AMİRAL BATTI SUNUCUSU")
-        logger.info("  Adres : %s:%d", self.host, self.port)
+        logger.info("  Adres : %s", self._format_bind_address())
+        logger.info("  Protokol : %s", protocol_label)
         logger.info("  Durum : Bağlantı bekleniyor...")
         logger.info("=" * 60)
 
@@ -539,6 +596,7 @@ def main():
   python server/server.py
   python server/server.py --port 8080
   python server/server.py --host 0.0.0.0 --port 5000
+  python server/server.py --host :: --port 5050
         """,
     )
     parser.add_argument(
