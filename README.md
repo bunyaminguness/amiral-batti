@@ -78,6 +78,23 @@ ss -ltnp | grep 5050
 
 Beklenen dinleme adresi örneği: `[::]:5050`
 
+### IPv4 Public IP Değişirse IPv6 ile Bağlantı
+
+Ev veya mobil bağlantılarda IPv4 public IP adresi değişebilir. Sunucunun IPv6 adresi sabitse veya daha uzun süre aynı kalıyorsa oyuncular doğrudan IPv6 adresiyle bağlanabilir.
+
+Sunucuyu IPv6 dual-stack modunda başlatın:
+```bash
+python server/server.py --host :: --port 5050
+```
+
+İstemci arayüzünde IPv6 adresini köşeli parantez olmadan girin:
+```text
+Host: 2a00:1d37:117:5e01:xxxx:xxxx:xxxx:xxxx
+Port: 5050
+```
+
+Bu modda IPv6 destekli ağlarda oyuncular IPv6 üzerinden, IPv4 istemciler ise IPv4 üzerinden aynı porta bağlanabilir. Sunucu başlangıç loglarında sistemdeki kullanılabilir IPv6 adresleri listelenmez; yalnızca bind edilen host/port ve protokol bilgisi yazılır.
+
 ### 2. İstemciyi Başlat
 
 ```bash
@@ -119,7 +136,7 @@ python server/server.py --host :: --port 5050
 
 IPv6 ağ adresiyle bağlanacak istemci örneği:
 ```text
-Host: 2a00:xxxx:xxxx...
+Host: 2a00:1d37:117:5e01:xxxx:xxxx:xxxx:xxxx
 Port: 5050
 ```
 
@@ -142,6 +159,13 @@ Port: 5050
 3. Aynı ağdayken sunucu IP'sini öğrenmek için:
    - **Mac/Linux:** `ifconfig` veya `hostname -I`
    - **Windows:** `ipconfig`
+
+4. IPv6 ve IPv4 erişimini terminalden test etmek için:
+   ```bash
+   python server/server.py --host :: --port 5050
+   nc -6 -vz IPV6_ADRESI 5050
+   nc -vz IPV4_ADRESI 5050
+   ```
 
 ### AWS Üzerinde Çalıştırma
 

@@ -138,7 +138,7 @@ class StartScreen(QWidget):
         ip_label.setStyleSheet(label_style)
         ip_container.addWidget(ip_label)
         self.ip_input = QLineEdit()
-        self.ip_input.setPlaceholderText("127.0.0.1")
+        self.ip_input.setPlaceholderText("127.0.0.1 veya ::1")
         self.ip_input.setText("127.0.0.1")
         self.ip_input.setStyleSheet(input_style)
         ip_container.addWidget(self.ip_input)

@@ -50,13 +50,48 @@ class NetworkClient(QObject):
         )
         thread.start()
 
+    @staticmethod
+    def _normalize_host(host: str) -> str:
+        """IPv6 adresi köşeli parantezle girilirse bağlantı için sadeleştir."""
+        host = host.strip()
+        if host.startswith("[") and host.endswith("]"):
+            return host[1:-1]
+        return host
+
+    def _open_socket(self, host: str, port: int) -> socket.socket:
+        """IPv4/IPv6 uyumlu adres çözümleme ile TCP bağlantısı kur."""
+        normalized_host = self._normalize_host(host)
+
+        try:
+            address_infos = socket.getaddrinfo(
+                normalized_host,
+                port,
+                socket.AF_UNSPEC,
+                socket.SOCK_STREAM,
+            )
+        except socket.gaierror as exc:
+            raise OSError(f"Sunucu adresi çözümlenemedi: {exc}") from exc
+
+        last_error: OSError | None = None
+        for family, socktype, proto, _, sockaddr in address_infos:
+            sock = socket.socket(family, socktype, proto)
+            sock.settimeout(10)
+            try:
+                sock.connect(sockaddr)
+                sock.settimeout(None)
+                return sock
+            except OSError as exc:
+                last_error = exc
+                sock.close()
+
+        if last_error:
+            raise last_error
+        raise OSError("Sunucu için uygun IPv4/IPv6 adresi bulunamadı.")
+
     def _connect_worker(self, host: str, port: int):
         """Bağlantı kurma işçi thread'i."""
         try:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.settimeout(10)  # 10 saniye timeout
-            sock.connect((host, port))
-            sock.settimeout(None)  # Bağlantı sonrası timeout kaldır
+            sock = self._open_socket(host, port)
 
             with self._lock:
                 self._socket = sock
